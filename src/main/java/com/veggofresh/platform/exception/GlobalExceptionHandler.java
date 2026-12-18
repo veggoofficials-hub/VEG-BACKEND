@@ -9,6 +9,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.RequestAttributes;
@@ -91,6 +93,22 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(
                         "The uploaded file is too large. Please choose a smaller file.",
                         "FILE_TOO_LARGE"));
+    }
+
+    /**
+     * A required query parameter is missing (e.g. {@code latitude}) or cannot be converted (e.g.
+     * {@code latitude=abc}). This is a client mistake, so answer 400 with the parameter's name
+     * instead of falling through to the generic 500.
+     */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ApiResponse<Void>> handleBadRequestParameter(Exception ex) {
+        String message = (ex instanceof MissingServletRequestParameterException missing)
+                ? "Required parameter '" + missing.getParameterName() + "' is missing"
+                : "Parameter '" + ((MethodArgumentTypeMismatchException) ex).getName() + "' has an invalid value";
+        log.warn("Bad request parameter: {}", message);
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(message, "INVALID_REQUEST_PARAMETER"));
     }
 
     // -------------------------------------------------------------------------
